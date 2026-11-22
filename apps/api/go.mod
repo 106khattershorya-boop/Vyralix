@@ -1,0 +1,5 @@
+module github.com/106khattershorya-boop/Vyralix/apps/api
+
+go 1.27.4
+
+require github.com/go-chi/chi/v5 v5.5.0

@@ -1,0 +1,80 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	apisrv "github.com/106khattershorya-boop/Vyralix/apps/api/internal/server"
+)
+
+func main() {
+	if err := run(); err != nil {
+		slog.Error("application failed", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	slog.SetDefault(logger)
+
+	httpServer := &http.Server{
+		Addr:              ":8080",
+		Handler:           apisrv.NewRouter(),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	// Listen for Ctrl+C or an operating-system termination signal.
+	ctx, stop := signal.NotifyContext(
+		context.Background(),
+		os.Interrupt,
+		syscall.SIGTERM,
+	)
+	defer stop()
+
+	serverErrors := make(chan error, 1)
+
+	go func() {
+		logger.Info("starting Vyralix API", "address", httpServer.Addr)
+
+		err := httpServer.ListenAndServe()
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			serverErrors <- err
+			return
+		}
+
+		serverErrors <- nil
+	}()
+
+	select {
+	case err := <-serverErrors:
+		if err != nil {
+			return fmt.Errorf("HTTP server: %w", err)
+		}
+
+	case <-ctx.Done():
+		logger.Info("shutdown signal received")
+
+		shutdownCtx, cancel := context.WithTimeout(
+			context.Background(),
+			10*time.Second,
+		)
+		defer cancel()
+
+		if err := httpServer.Shutdown(shutdownCtx); err != nil {
+			_ = httpServer.Close()
+			return fmt.Errorf("graceful shutdown: %w", err)
+		}
+
+		logger.Info("Vyralix API stopped gracefully")
+	}
+
+	return nil
+}
