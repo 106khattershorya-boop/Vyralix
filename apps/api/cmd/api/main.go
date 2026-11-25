@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/106khattershorya-boop/Vyralix/apps/api/internal/config"
+	"github.com/106khattershorya-boop/Vyralix/apps/api/internal/database"
 	apisrv "github.com/106khattershorya-boop/Vyralix/apps/api/internal/server"
 )
 
@@ -25,9 +27,31 @@ func run() error {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(logger)
 
+	// Load application configuration.
+	cfg, err := config.Load()
+	if err != nil {
+		return fmt.Errorf("load configuration: %w", err)
+	}
+
+	// Establish and verify the PostgreSQL connection.
+	startupCtx, cancelStartup := context.WithTimeout(
+		context.Background(),
+		10*time.Second,
+	)
+
+	pool, err := database.NewPool(startupCtx, cfg.DatabaseURL)
+	cancelStartup()
+
+	if err != nil {
+		return fmt.Errorf("initialize database: %w", err)
+	}
+	defer pool.Close()
+
+	logger.Info("database connection established")
+
 	httpServer := &http.Server{
-		Addr:              ":8080",
-		Handler:           apisrv.NewRouter(),
+		Addr:              ":" + cfg.Port,
+		Handler:           apisrv.NewRouter(pool),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
