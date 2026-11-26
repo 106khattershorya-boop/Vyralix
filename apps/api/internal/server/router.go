@@ -3,17 +3,29 @@ package server
 import (
 	"net/http"
 
+	"github.com/106khattershorya-boop/Vyralix/apps/api/internal/handlers"
 	"github.com/106khattershorya-boop/Vyralix/apps/api/internal/health"
+	"github.com/106khattershorya-boop/Vyralix/apps/api/internal/storage"
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func NewRouter(db health.Pinger) http.Handler {
+func NewRouter(pool *pgxpool.Pool) http.Handler {
 	r := chi.NewRouter()
 
-	healthHandler := health.NewHandler(db)
+	// Health endpoints.
+	healthHandler := health.NewHandler(pool)
 
 	r.Get("/health/live", healthHandler.Live)
 	r.Get("/health/ready", healthHandler.Ready)
+
+	// Video upload.
+	videoStorage := storage.NewLocalStorage("storage/videos")
+	videoHandler := handlers.NewVideoHandler(pool, videoStorage)
+
+	r.Route("/api/v1", func(r chi.Router) {
+		r.Post("/videos", videoHandler.Upload)
+	})
 
 	return r
 }
