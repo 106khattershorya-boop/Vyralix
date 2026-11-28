@@ -23,7 +23,6 @@ type Analysis struct {
 type Video struct {
 	ID               pgtype.UUID        `json:"id"`
 	OriginalFilename string             `json:"original_filename"`
-	StoragePath      string             `json:"storage_path"`
 	MimeType         string             `json:"mime_type"`
 	SizeBytes        int64              `json:"size_bytes"`
 	DurationSeconds  pgtype.Float8      `json:"duration_seconds"`

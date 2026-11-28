@@ -14,33 +14,25 @@ import (
 const createVideo = `-- name: CreateVideo :one
 INSERT INTO videos (
     original_filename,
-    storage_path,
     mime_type,
     size_bytes
 )
-VALUES ($1, $2, $3, $4)
-RETURNING id, original_filename, storage_path, mime_type, size_bytes, duration_seconds, width, height, created_at
+VALUES ($1, $2, $3)
+RETURNING id, original_filename, mime_type, size_bytes, duration_seconds, width, height, created_at
 `
 
 type CreateVideoParams struct {
 	OriginalFilename string `json:"original_filename"`
-	StoragePath      string `json:"storage_path"`
 	MimeType         string `json:"mime_type"`
 	SizeBytes        int64  `json:"size_bytes"`
 }
 
 func (q *Queries) CreateVideo(ctx context.Context, arg CreateVideoParams) (Video, error) {
-	row := q.db.QueryRow(ctx, createVideo,
-		arg.OriginalFilename,
-		arg.StoragePath,
-		arg.MimeType,
-		arg.SizeBytes,
-	)
+	row := q.db.QueryRow(ctx, createVideo, arg.OriginalFilename, arg.MimeType, arg.SizeBytes)
 	var i Video
 	err := row.Scan(
 		&i.ID,
 		&i.OriginalFilename,
-		&i.StoragePath,
 		&i.MimeType,
 		&i.SizeBytes,
 		&i.DurationSeconds,
@@ -62,7 +54,7 @@ func (q *Queries) DeleteVideo(ctx context.Context, id pgtype.UUID) error {
 }
 
 const getVideo = `-- name: GetVideo :one
-SELECT id, original_filename, storage_path, mime_type, size_bytes, duration_seconds, width, height, created_at
+SELECT id, original_filename, mime_type, size_bytes, duration_seconds, width, height, created_at
 FROM videos
 WHERE id = $1
 LIMIT 1
@@ -74,7 +66,6 @@ func (q *Queries) GetVideo(ctx context.Context, id pgtype.UUID) (Video, error) {
 	err := row.Scan(
 		&i.ID,
 		&i.OriginalFilename,
-		&i.StoragePath,
 		&i.MimeType,
 		&i.SizeBytes,
 		&i.DurationSeconds,
@@ -86,7 +77,7 @@ func (q *Queries) GetVideo(ctx context.Context, id pgtype.UUID) (Video, error) {
 }
 
 const listVideos = `-- name: ListVideos :many
-SELECT id, original_filename, storage_path, mime_type, size_bytes, duration_seconds, width, height, created_at
+SELECT id, original_filename, mime_type, size_bytes, duration_seconds, width, height, created_at
 FROM videos
 ORDER BY created_at DESC
 `
@@ -103,7 +94,6 @@ func (q *Queries) ListVideos(ctx context.Context) ([]Video, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.OriginalFilename,
-			&i.StoragePath,
 			&i.MimeType,
 			&i.SizeBytes,
 			&i.DurationSeconds,

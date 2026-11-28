@@ -5,8 +5,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-
-	"github.com/google/uuid"
 )
 
 type LocalStorage struct {
@@ -23,38 +21,46 @@ func (s *LocalStorage) Save(
 	src io.Reader,
 	extension string,
 ) (string, int64, error) {
-	if err := os.MkdirAll(s.baseDir, 0755); err != nil {
-		return "", 0, fmt.Errorf("create storage directory: %w", err)
+	if err := os.MkdirAll(s.baseDir, 0700); err != nil {
+		return "", 0, fmt.Errorf("create temporary directory: %w", err)
 	}
 
-	filename := uuid.NewString() + extension
-	fullPath := filepath.Join(s.baseDir, filename)
-
-	file, err := os.OpenFile(
-		fullPath,
-		os.O_WRONLY|os.O_CREATE|os.O_EXCL,
-		0644,
+	file, err := os.CreateTemp(
+		s.baseDir,
+		"vyralix-*"+extension,
 	)
 	if err != nil {
-		return "", 0, fmt.Errorf("create video file: %w", err)
+		return "", 0, fmt.Errorf("create temporary video: %w", err)
 	}
+
+	path := filepath.Clean(file.Name())
 
 	size, copyErr := io.Copy(file, src)
 	closeErr := file.Close()
 
 	if copyErr != nil {
-		_ = os.Remove(fullPath)
-		return "", 0, fmt.Errorf("save video: %w", copyErr)
+		_ = os.Remove(path)
+		return "", 0, fmt.Errorf("write temporary video: %w", copyErr)
 	}
 
 	if closeErr != nil {
-		_ = os.Remove(fullPath)
-		return "", 0, fmt.Errorf("close video file: %w", closeErr)
+		_ = os.Remove(path)
+		return "", 0, fmt.Errorf("close temporary video: %w", closeErr)
 	}
 
-	return fullPath, size, nil
+	return path, size, nil
 }
 
 func (s *LocalStorage) Delete(path string) error {
-	return os.Remove(path)
+	err := os.Remove(path)
+
+	if os.IsNotExist(err) {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("delete temporary video: %w", err)
+	}
+
+	return nil
 }

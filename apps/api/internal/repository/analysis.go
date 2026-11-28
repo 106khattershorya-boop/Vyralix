@@ -30,3 +30,47 @@ func (r *AnalysisRepository) Get(
 ) (db.Analysis, error) {
 	return r.queries.GetAnalysis(ctx, id)
 }
+
+func (r *AnalysisRepository) UpdateStatus(
+	ctx context.Context,
+	id pgtype.UUID,
+	status string,
+) error {
+	return r.queries.UpdateAnalysisStatus(
+		ctx,
+		db.UpdateAnalysisStatusParams{
+			ID:     id,
+			Status: status,
+		},
+	)
+}
+
+func (r *AnalysisRepository) Complete(
+	ctx context.Context,
+	id pgtype.UUID,
+	transcript string,
+	report []byte,
+) error {
+	return r.queries.CompleteAnalysis(
+		ctx,
+		db.CompleteAnalysisParams{
+			ID:         id,
+			Transcript: pgtype.Text{String: transcript, Valid: true},
+			Report:     report,
+		},
+	)
+}
+
+func (r *AnalysisRepository) Fail(
+	ctx context.Context,
+	id pgtype.UUID,
+	message string,
+) error {
+	return r.queries.FailAnalysis(
+		ctx,
+		db.FailAnalysisParams{
+			ID:           id,
+			ErrorMessage: pgtype.Text{String: message, Valid: true},
+		},
+	)
+}

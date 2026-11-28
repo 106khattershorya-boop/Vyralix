@@ -1,6 +1,5 @@
 
 import subprocess
-import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -8,6 +7,7 @@ from vyralix_ai.video import probe_video, extract_frames
 from vyralix_ai.audio import transcribe_audio
 from vyralix_ai.scenes import detect_scenes
 from vyralix_ai.vision import analyze_scene
+from vyralix_ai.report import generate_report
 
 
 def extract_audio(video_path: str, output_path: str) -> str:
@@ -34,20 +34,23 @@ def extract_audio(video_path: str, output_path: str) -> str:
 
 def process_video(video_path: str) -> dict:
     """
-    Process a video:
-    1. Extract video metadata.
-    2. Extract frames at regular intervals.
-    3. Detect scenes and extract representative frames.
+    Complete Vyralix video intelligence pipeline.
+
+    1. Extract metadata.
+    2. Extract frames.
+    3. Detect scenes.
     4. Analyze scenes using Gemini.
-    5. Extract audio.
-    6. Transcribe speech.
-    7. Automatically delete temporary files.
+    5. Extract and transcribe audio.
+    6. Generate final intelligence report.
+    7. Clean up temporary files.
     """
 
     video = Path(video_path)
 
     if not video.exists():
-        raise FileNotFoundError(f"Video not found: {video_path}")
+        raise FileNotFoundError(
+            f"Video not found: {video_path}"
+        )
 
     metadata = probe_video(str(video))
 
@@ -58,7 +61,7 @@ def process_video(video_path: str) -> dict:
         scenes_dir = temp / "scenes"
         audio_path = temp / "audio.wav"
 
-        # Extract frames at 5-second intervals
+        # Step 1: Extract regular frames
         frames = extract_frames(
             str(video),
             str(frames_dir),
@@ -66,29 +69,64 @@ def process_video(video_path: str) -> dict:
             width=640,
         )
 
-        # Detect scenes and extract representative frames
+        # Step 2: Detect scenes
         scenes = detect_scenes(
             str(video),
             str(scenes_dir),
         )
 
-        # Analyze every scene using Gemini
-        visual_analysis = [
-            analyze_scene(scene)
+        # Step 3: Analyze scenes independently
+        visual_analysis = []
+        visual_analysis_errors = []
+
+        for scene in scenes:
+            try:
+                result = analyze_scene(scene)
+                visual_analysis.append(result)
+
+            except Exception as error:
+                visual_analysis_errors.append({
+                    "scene": scene["scene"],
+                    "start": scene["start"],
+                    "end": scene["end"],
+                    "error": str(error),
+                })
+
+        # Step 4: Extract audio
+        extract_audio(
+            str(video),
+            str(audio_path),
+        )
+
+        # Step 5: Transcribe audio
+        transcription = transcribe_audio(
+            str(audio_path)
+        )
+
+        # Step 6: Generate intelligence report
+        report = generate_report(
+            transcription,
+            visual_analysis,
+        )
+
+        # Step 7: Remove temporary frame paths
+        scene_summaries = [
+            {
+                "scene": scene["scene"],
+                "start": scene["start"],
+                "end": scene["end"],
+                "duration": scene["duration"],
+            }
             for scene in scenes
         ]
-
-        # Extract audio
-        extract_audio(str(video), str(audio_path))
-
-        # Transcribe speech
-        transcription = transcribe_audio(str(audio_path))
 
         return {
             "metadata": metadata,
             "frame_count": len(frames),
             "scene_count": len(scenes),
-            "scenes": scenes,
+            "scenes": scene_summaries,
             "visual_analysis": visual_analysis,
+            "visual_analysis_errors": visual_analysis_errors,
             "transcription": transcription,
+            "report": report,
         }

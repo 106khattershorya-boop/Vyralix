@@ -2,7 +2,6 @@
 CREATE TABLE videos (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     original_filename TEXT NOT NULL,
-    storage_path TEXT NOT NULL,
     mime_type TEXT NOT NULL,
     size_bytes BIGINT NOT NULL,
     duration_seconds DOUBLE PRECISION,

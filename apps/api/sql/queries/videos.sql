@@ -1,12 +1,10 @@
-
 -- name: CreateVideo :one
 INSERT INTO videos (
     original_filename,
-    storage_path,
     mime_type,
     size_bytes
 )
-VALUES ($1, $2, $3, $4)
+VALUES ($1, $2, $3)
 RETURNING *;
 
 -- name: GetVideo :one

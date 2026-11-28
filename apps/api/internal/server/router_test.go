@@ -16,7 +16,7 @@ func (m mockDB) Ping(ctx context.Context) error {
 }
 
 func TestHealthRoutes(t *testing.T) {
-	router := NewRouter(mockDB{})
+	router := newRouter(mockDB{}, nil)
 
 	tests := []struct {
 		name   string
