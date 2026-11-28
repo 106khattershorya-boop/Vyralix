@@ -31,18 +31,11 @@ func (r *AnalysisRepository) Get(
 	return r.queries.GetAnalysis(ctx, id)
 }
 
-func (r *AnalysisRepository) UpdateStatus(
+func (r *AnalysisRepository) Start(
 	ctx context.Context,
 	id pgtype.UUID,
-	status string,
 ) error {
-	return r.queries.UpdateAnalysisStatus(
-		ctx,
-		db.UpdateAnalysisStatusParams{
-			ID:     id,
-			Status: status,
-		},
-	)
+	return r.queries.StartAnalysis(ctx, id)
 }
 
 func (r *AnalysisRepository) Complete(

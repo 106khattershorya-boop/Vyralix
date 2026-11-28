@@ -135,18 +135,16 @@ func (q *Queries) ListAnalyses(ctx context.Context, videoID pgtype.UUID) ([]Anal
 	return items, nil
 }
 
-const updateAnalysisStatus = `-- name: UpdateAnalysisStatus :exec
+const startAnalysis = `-- name: StartAnalysis :exec
 UPDATE analyses
-SET status = $2
+SET
+    status = 'processing',
+    started_at = NOW(),
+    error_message = NULL
 WHERE id = $1
 `
 
-type UpdateAnalysisStatusParams struct {
-	ID     pgtype.UUID `json:"id"`
-	Status string      `json:"status"`
-}
-
-func (q *Queries) UpdateAnalysisStatus(ctx context.Context, arg UpdateAnalysisStatusParams) error {
-	_, err := q.db.Exec(ctx, updateAnalysisStatus, arg.ID, arg.Status)
+func (q *Queries) StartAnalysis(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, startAnalysis, id)
 	return err
 }

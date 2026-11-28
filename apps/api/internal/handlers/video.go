@@ -67,19 +67,12 @@ func (h *VideoHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		var maxBytesErr *http.MaxBytesError
 
 		if errors.As(err, &maxBytesErr) {
-			writeError(
-				w,
-				http.StatusRequestEntityTooLarge,
-				"Upload exceeds the maximum allowed size",
-			)
+			writeError(w, http.StatusRequestEntityTooLarge,
+				"Upload exceeds the maximum allowed size")
 			return
 		}
 
-		writeError(
-			w,
-			http.StatusBadRequest,
-			"Invalid multipart upload",
-		)
+		writeError(w, http.StatusBadRequest, "Invalid multipart upload")
 		return
 	}
 
@@ -89,11 +82,8 @@ func (h *VideoHandler) Upload(w http.ResponseWriter, r *http.Request) {
 
 	file, header, err := r.FormFile("video")
 	if err != nil {
-		writeError(
-			w,
-			http.StatusBadRequest,
-			"A video file is required in the 'video' field",
-		)
+		writeError(w, http.StatusBadRequest,
+			"A video file is required in the 'video' field")
 		return
 	}
 	defer file.Close()
@@ -104,11 +94,8 @@ func (h *VideoHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if header.Size > maxUploadSize {
-		writeError(
-			w,
-			http.StatusRequestEntityTooLarge,
-			"Video must be 100 MB or smaller",
-		)
+		writeError(w, http.StatusRequestEntityTooLarge,
+			"Video must be 100 MB or smaller")
 		return
 	}
 
@@ -118,11 +105,8 @@ func (h *VideoHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	if extension != ".mp4" &&
 		extension != ".mov" &&
 		extension != ".webm" {
-		writeError(
-			w,
-			http.StatusBadRequest,
-			"Only MP4, MOV and WebM videos are supported",
-		)
+		writeError(w, http.StatusBadRequest,
+			"Only MP4, MOV and WebM videos are supported")
 		return
 	}
 
@@ -131,47 +115,35 @@ func (h *VideoHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	n, readErr := file.Read(signature)
 
 	if readErr != nil && readErr != io.EOF {
-		writeError(
-			w,
-			http.StatusBadRequest,
-			"Could not read uploaded video",
-		)
+		writeError(w, http.StatusBadRequest,
+			"Could not read uploaded video")
 		return
 	}
 
 	signature = signature[:n]
 
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		writeError(
-			w,
-			http.StatusInternalServerError,
-			"Could not process uploaded video",
-		)
+		writeError(w, http.StatusInternalServerError,
+			"Could not process uploaded video")
 		return
 	}
 
 	mimeType, valid := detectVideoType(signature, extension)
 	if !valid {
-		writeError(
-			w,
-			http.StatusBadRequest,
-			"File content does not match a supported video format",
-		)
+		writeError(w, http.StatusBadRequest,
+			"File content does not match a supported video format")
 		return
 	}
 
 	// Save the original video temporarily.
 	storagePath, size, err := h.storage.Save(file, extension)
 	if err != nil {
-		writeError(
-			w,
-			http.StatusInternalServerError,
-			"Could not temporarily save video",
-		)
+		writeError(w, http.StatusInternalServerError,
+			"Could not temporarily save video")
 		return
 	}
 
-	// Always delete the original video when this handler returns.
+	// Always delete the temporary video when this handler returns.
 	defer func() {
 		if err := h.storage.Delete(storagePath); err != nil {
 			log.Printf("temporary video cleanup failed: %v", err)
@@ -179,22 +151,15 @@ func (h *VideoHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	if size <= 0 || size > maxUploadSize {
-		writeError(
-			w,
-			http.StatusBadRequest,
-			"Invalid video file size",
-		)
+		writeError(w, http.StatusBadRequest, "Invalid video file size")
 		return
 	}
 
 	// Create video metadata and analysis records.
 	tx, err := h.pool.Begin(r.Context())
 	if err != nil {
-		writeError(
-			w,
-			http.StatusInternalServerError,
-			"Could not start database transaction",
-		)
+		writeError(w, http.StatusInternalServerError,
+			"Could not start database transaction")
 		return
 	}
 	defer tx.Rollback(context.Background())
@@ -211,48 +176,45 @@ func (h *VideoHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		},
 	)
 	if err != nil {
-		writeError(
-			w,
-			http.StatusInternalServerError,
-			"Could not save video metadata",
-		)
+		writeError(w, http.StatusInternalServerError,
+			"Could not save video metadata")
 		return
 	}
 
 	analysis, err := analysisRepo.Create(r.Context(), video.ID)
 	if err != nil {
-		writeError(
-			w,
-			http.StatusInternalServerError,
-			"Could not create analysis record",
-		)
+		writeError(w, http.StatusInternalServerError,
+			"Could not create analysis record")
 		return
 	}
 
-	if err := analysisRepo.UpdateStatus(
-		r.Context(),
-		analysis.ID,
-		"processing",
-	); err != nil {
-		writeError(
-			w,
-			http.StatusInternalServerError,
-			"Could not update analysis status",
-		)
+	if err := analysisRepo.Start(r.Context(), analysis.ID); err != nil {
+		writeError(w, http.StatusInternalServerError,
+			"Could not start analysis")
 		return
 	}
 
 	if err := tx.Commit(r.Context()); err != nil {
-		writeError(
-			w,
-			http.StatusInternalServerError,
-			"Could not commit analysis records",
-		)
+		writeError(w, http.StatusInternalServerError,
+			"Could not commit analysis records")
 		return
 	}
 
 	// Use the connection pool after committing the transaction.
 	analysisRepo = repository.NewAnalysisRepository(h.pool)
+
+	analysisFinalized := false
+	failureMessage := "Analysis interrupted before completion."
+
+	defer func() {
+		if !analysisFinalized {
+			h.markAnalysisFailed(
+				analysisRepo,
+				analysis.ID,
+				failureMessage,
+			)
+		}
+	}()
 
 	// Send the temporary video to Python.
 	analysisJSON, err := h.ai.Analyze(
@@ -261,17 +223,10 @@ func (h *VideoHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		filename,
 	)
 	if err != nil {
-		h.markAnalysisFailed(
-			analysisRepo,
-			analysis.ID,
-			err.Error(),
-		)
+		failureMessage = err.Error()
 
-		writeError(
-			w,
-			http.StatusBadGateway,
-			"AI video analysis failed",
-		)
+		writeError(w, http.StatusBadGateway,
+			"AI video analysis failed")
 		return
 	}
 
@@ -283,17 +238,10 @@ func (h *VideoHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := json.Unmarshal(analysisJSON, &result); err != nil {
-		h.markAnalysisFailed(
-			analysisRepo,
-			analysis.ID,
-			err.Error(),
-		)
+		failureMessage = err.Error()
 
-		writeError(
-			w,
-			http.StatusBadGateway,
-			"Could not parse AI analysis",
-		)
+		writeError(w, http.StatusBadGateway,
+			"Could not parse AI analysis")
 		return
 	}
 
@@ -310,19 +258,14 @@ func (h *VideoHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		result.Transcription.FullText,
 		bytes.TrimSpace(analysisJSON),
 	); err != nil {
-		h.markAnalysisFailed(
-			analysisRepo,
-			analysis.ID,
-			err.Error(),
-		)
+		failureMessage = err.Error()
 
-		writeError(
-			w,
-			http.StatusInternalServerError,
-			"Could not save analysis results",
-		)
+		writeError(w, http.StatusInternalServerError,
+			"Could not save analysis results")
 		return
 	}
+
+	analysisFinalized = true
 
 	writeJSON(w, http.StatusOK, uploadResponse{
 		VideoID:    video.ID.String(),

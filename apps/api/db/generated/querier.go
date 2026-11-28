@@ -20,7 +20,7 @@ type Querier interface {
 	GetVideo(ctx context.Context, id pgtype.UUID) (Video, error)
 	ListAnalyses(ctx context.Context, videoID pgtype.UUID) ([]Analysis, error)
 	ListVideos(ctx context.Context) ([]Video, error)
-	UpdateAnalysisStatus(ctx context.Context, arg UpdateAnalysisStatusParams) error
+	StartAnalysis(ctx context.Context, id pgtype.UUID) error
 }
 
 var _ Querier = (*Queries)(nil)

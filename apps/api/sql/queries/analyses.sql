@@ -10,9 +10,12 @@ FROM analyses
 WHERE id = $1
 LIMIT 1;
 
--- name: UpdateAnalysisStatus :exec
+-- name: StartAnalysis :exec
 UPDATE analyses
-SET status = $2
+SET
+    status = 'processing',
+    started_at = NOW(),
+    error_message = NULL
 WHERE id = $1;
 
 -- name: CompleteAnalysis :exec

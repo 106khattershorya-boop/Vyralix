@@ -13,6 +13,8 @@ import (
 	"time"
 )
 
+const maxAIResponseSize = 20 << 20
+
 type Client struct {
 	baseURL    string
 	httpClient *http.Client
@@ -57,12 +59,18 @@ func (c *Client) Analyze(
 		reader,
 	)
 	if err != nil {
+		_ = reader.Close()
+		_ = writer.Close()
 		return nil, fmt.Errorf("create AI request: %w", err)
 	}
 
 	request.Header.Set("Content-Type", form.FormDataContentType())
 
+	streamDone := make(chan struct{})
+
 	go func() {
+		defer close(streamDone)
+
 		part, err := form.CreateFormFile(
 			"file",
 			filepath.Base(filename),
@@ -88,22 +96,36 @@ func (c *Client) Analyze(
 	response, err := c.httpClient.Do(request)
 	if err != nil {
 		_ = reader.CloseWithError(err)
+		_ = writer.CloseWithError(err)
+		<-streamDone
+
 		return nil, fmt.Errorf("call Python AI service: %w", err)
 	}
 	defer response.Body.Close()
 
 	body, err := io.ReadAll(
-		io.LimitReader(response.Body, 20<<20),
+		io.LimitReader(response.Body, maxAIResponseSize+1),
 	)
 	if err != nil {
+		_ = reader.CloseWithError(err)
+		<-streamDone
 		return nil, fmt.Errorf("read AI response: %w", err)
 	}
 
+	if len(body) > maxAIResponseSize {
+		_ = reader.CloseWithError(
+			fmt.Errorf("AI response exceeds size limit"),
+		)
+		<-streamDone
+		return nil, fmt.Errorf("AI response exceeds 20 MB limit")
+	}
+
+	<-streamDone
+
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf(
-			"AI service returned HTTP %d: %s",
+			"AI service returned HTTP %d",
 			response.StatusCode,
-			string(body),
 		)
 	}
 
