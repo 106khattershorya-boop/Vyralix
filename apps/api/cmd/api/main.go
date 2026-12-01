@@ -13,6 +13,7 @@ import (
 
 	"github.com/106khattershorya-boop/Vyralix/apps/api/internal/config"
 	"github.com/106khattershorya-boop/Vyralix/apps/api/internal/database"
+	"github.com/106khattershorya-boop/Vyralix/apps/api/internal/repository"
 	apisrv "github.com/106khattershorya-boop/Vyralix/apps/api/internal/server"
 )
 
@@ -49,6 +50,24 @@ func run() error {
 
 	logger.Info("database connection established")
 
+	// Recover analyses interrupted by a previous API shutdown or crash.
+	recoveryCtx, cancelRecovery := context.WithTimeout(
+		context.Background(),
+		10*time.Second,
+	)
+
+	analysisRepo := repository.NewAnalysisRepository(pool)
+
+	if err := analysisRepo.FailInterrupted(recoveryCtx); err != nil {
+		cancelRecovery()
+		return fmt.Errorf("recover interrupted analyses: %w", err)
+	}
+
+	cancelRecovery()
+
+	logger.Info("interrupted analyses recovered")
+
+	// Initialize the HTTP server.
 	httpServer := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           apisrv.NewRouter(pool),

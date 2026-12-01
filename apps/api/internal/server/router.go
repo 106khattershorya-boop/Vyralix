@@ -28,9 +28,14 @@ func newRouter(
 
 	videoStorage := storage.NewLocalStorage("storage/videos")
 	videoHandler := handlers.NewVideoHandler(pool, videoStorage)
+	analysisHandler := handlers.NewAnalysisHandler(pool)
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Post("/videos", videoHandler.Upload)
+		r.Get("/videos", videoHandler.List)
+
+		r.Get("/analyses/{id}", analysisHandler.Get)
+		r.Get("/videos/{id}/analyses", analysisHandler.ListByVideo)
 	})
 
 	return r

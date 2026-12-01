@@ -74,6 +74,20 @@ func (q *Queries) FailAnalysis(ctx context.Context, arg FailAnalysisParams) erro
 	return err
 }
 
+const failInterruptedAnalyses = `-- name: FailInterruptedAnalyses :exec
+UPDATE analyses
+SET
+    status = 'failed',
+    error_message = 'Analysis interrupted by server restart.',
+    completed_at = NOW()
+WHERE status = 'processing'
+`
+
+func (q *Queries) FailInterruptedAnalyses(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, failInterruptedAnalyses)
+	return err
+}
+
 const getAnalysis = `-- name: GetAnalysis :one
 SELECT id, video_id, status, transcript, report, error_message, started_at, completed_at, created_at
 FROM analyses

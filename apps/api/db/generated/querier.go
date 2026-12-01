@@ -16,6 +16,7 @@ type Querier interface {
 	CreateVideo(ctx context.Context, arg CreateVideoParams) (Video, error)
 	DeleteVideo(ctx context.Context, id pgtype.UUID) error
 	FailAnalysis(ctx context.Context, arg FailAnalysisParams) error
+	FailInterruptedAnalyses(ctx context.Context) error
 	GetAnalysis(ctx context.Context, id pgtype.UUID) (Analysis, error)
 	GetVideo(ctx context.Context, id pgtype.UUID) (Video, error)
 	ListAnalyses(ctx context.Context, videoID pgtype.UUID) ([]Analysis, error)

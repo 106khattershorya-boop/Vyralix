@@ -322,3 +322,32 @@ func writeJSON(w http.ResponseWriter, status int, data any) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(data)
 }
+
+func (h *VideoHandler) List(w http.ResponseWriter, r *http.Request) {
+	videoRepo := repository.NewVideoRepository(h.pool)
+
+	ctx, cancel := context.WithTimeout(
+		r.Context(),
+		5*time.Second,
+	)
+	defer cancel()
+
+	videos, err := videoRepo.List(ctx)
+	if err != nil {
+		writeError(
+			w,
+			http.StatusInternalServerError,
+			"Could not retrieve videos",
+		)
+		return
+	}
+
+	if videos == nil {
+		videos = []db.Video{}
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"count":  len(videos),
+		"videos": videos,
+	})
+}

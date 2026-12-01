@@ -40,3 +40,11 @@ SELECT *
 FROM analyses
 WHERE video_id = $1
 ORDER BY created_at DESC;
+
+-- name: FailInterruptedAnalyses :exec
+UPDATE analyses
+SET
+    status = 'failed',
+    error_message = 'Analysis interrupted by server restart.',
+    completed_at = NOW()
+WHERE status = 'processing';

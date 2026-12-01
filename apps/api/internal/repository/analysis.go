@@ -1,3 +1,4 @@
+
 package repository
 
 import (
@@ -29,6 +30,13 @@ func (r *AnalysisRepository) Get(
 	id pgtype.UUID,
 ) (db.Analysis, error) {
 	return r.queries.GetAnalysis(ctx, id)
+}
+
+func (r *AnalysisRepository) ListByVideo(
+	ctx context.Context,
+	videoID pgtype.UUID,
+) ([]db.Analysis, error) {
+	return r.queries.ListAnalyses(ctx, videoID)
 }
 
 func (r *AnalysisRepository) Start(
@@ -66,4 +74,8 @@ func (r *AnalysisRepository) Fail(
 			ErrorMessage: pgtype.Text{String: message, Valid: true},
 		},
 	)
+}
+
+func (r *AnalysisRepository) FailInterrupted(ctx context.Context) error {
+	return r.queries.FailInterruptedAnalyses(ctx)
 }

@@ -30,3 +30,9 @@ func (r *VideoRepository) Get(
 ) (db.Video, error) {
 	return r.queries.GetVideo(ctx, id)
 }
+
+func (r *VideoRepository) List(
+	ctx context.Context,
+) ([]db.Video, error) {
+	return r.queries.ListVideos(ctx)
+}
