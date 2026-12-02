@@ -1,3 +1,4 @@
+
 package server
 
 import (
@@ -38,5 +39,44 @@ func newRouter(
 		r.Get("/videos/{id}/analyses", analysisHandler.ListByVideo)
 	})
 
-	return r
+	return corsMiddleware(r)
+}
+
+// corsMiddleware allows the local Next.js frontend to access the API.
+func corsMiddleware(next http.Handler) http.Handler {
+	allowedOrigins := map[string]bool{
+		"http://localhost:3000": true,
+		"http://127.0.0.1:3000": true,
+	}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+
+		if allowedOrigins[origin] {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Vary", "Origin")
+			w.Header().Set(
+				"Access-Control-Allow-Methods",
+				"GET, POST, OPTIONS",
+			)
+			w.Header().Set(
+				"Access-Control-Allow-Headers",
+				"Content-Type, Authorization",
+			)
+			w.Header().Set("Access-Control-Max-Age", "600")
+		}
+
+		// Handle browser CORS preflight requests.
+		if r.Method == http.MethodOptions {
+			if allowedOrigins[origin] {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+
+			http.Error(w, "CORS origin not allowed", http.StatusForbidden)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
 }

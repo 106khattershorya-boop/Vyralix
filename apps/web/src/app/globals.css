@@ -1,8 +1,28 @@
+
 @import "tailwindcss";
 
+/* ----------------------------------------
+   VYRALIX — DESIGN SYSTEM
+----------------------------------------- */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #080812;
+  --foreground: #f8fafc;
+
+  --surface: #10101e;
+  --surface-light: #17172a;
+  --surface-hover: #1d1c33;
+
+  --accent: #8b5cf6;
+  --accent-light: #a78bfa;
+  --accent-bright: #a855f7;
+  --cyan: #22d3ee;
+
+  --muted: #9292a8;
+  --border: rgba(255, 255, 255, 0.075);
+
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
 }
 
 @theme inline {
@@ -12,15 +32,293 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* ----------------------------------------
+   GLOBAL BASE
+----------------------------------------- */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+  scroll-behavior: smooth;
 }
 
 body {
+  min-height: 100vh;
+  margin: 0;
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: rgba(139, 92, 246, 0.35);
+  color: white;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font: inherit;
+}
+
+/* ----------------------------------------
+   AMBIENT BACKGROUND
+----------------------------------------- */
+
+.app-background {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse at 78% 5%,
+      rgba(91, 33, 182, 0.17),
+      transparent 35%
+    ),
+    radial-gradient(
+      ellipse at 15% 45%,
+      rgba(76, 29, 149, 0.10),
+      transparent 38%
+    ),
+    radial-gradient(
+      ellipse at 85% 85%,
+      rgba(8, 145, 178, 0.07),
+      transparent 30%
+    ),
+    #080812;
+}
+
+.app-background::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.16;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 48px 48px;
+
+  mask-image: linear-gradient(
+    to bottom,
+    black,
+    transparent 90%
+  );
+}
+
+.ambient-glow {
+  position: fixed;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(120px);
+  opacity: 0.15;
+  z-index: -1;
+}
+
+.ambient-glow-purple {
+  top: -220px;
+  right: 8%;
+  background: #9333ea;
+}
+
+.ambient-glow-blue {
+  bottom: -250px;
+  left: 25%;
+  background: #2563eb;
+  opacity: 0.10;
+}
+
+/* ----------------------------------------
+   GLASS SURFACES
+----------------------------------------- */
+
+.glass-panel {
+  background: linear-gradient(
+    145deg,
+    rgba(24, 23, 43, 0.88),
+    rgba(13, 13, 27, 0.92)
+  );
+  border: 1px solid var(--border);
+  box-shadow:
+    0 10px 35px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.glass-panel-hover {
+  transition:
+    border-color 250ms ease,
+    transform 250ms ease,
+    box-shadow 250ms ease;
+}
+
+.glass-panel-hover:hover {
+  border-color: rgba(167, 139, 250, 0.25);
+  transform: translateY(-3px);
+  box-shadow:
+    0 15px 45px rgba(0, 0, 0, 0.28),
+    0 0 30px rgba(139, 92, 246, 0.07);
+}
+
+/* ----------------------------------------
+   GLOW EFFECTS
+----------------------------------------- */
+
+.purple-glow {
+  box-shadow:
+    0 0 18px rgba(139, 92, 246, 0.22),
+    0 0 45px rgba(139, 92, 246, 0.08);
+}
+
+.cyan-glow {
+  box-shadow:
+    0 0 18px rgba(34, 211, 238, 0.18),
+    0 0 40px rgba(34, 211, 238, 0.06);
+}
+
+.text-gradient {
+  background: linear-gradient(
+    110deg,
+    #ffffff 5%,
+    #c4b5fd 48%,
+    #67e8f9 100%
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+.gradient-border {
+  position: relative;
+  isolation: isolate;
+}
+
+.gradient-border::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(
+    130deg,
+    rgba(167, 139, 250, 0.55),
+    rgba(255, 255, 255, 0.04) 45%,
+    rgba(34, 211, 238, 0.25)
+  );
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* ----------------------------------------
+   SCROLLBAR
+----------------------------------------- */
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(139, 92, 246, 0.3);
+  border-radius: 20px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(139, 92, 246, 0.55);
+}
+
+/* ----------------------------------------
+   ANIMATIONS
+----------------------------------------- */
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    opacity: 0.65;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 650ms ease both;
+}
+
+.animate-float {
+  animation: float 5s ease-in-out infinite;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 3s ease-in-out infinite;
+}
+
+.delay-100 {
+  animation-delay: 100ms;
+}
+
+.delay-200 {
+  animation-delay: 200ms;
+}
+
+.delay-300 {
+  animation-delay: 300ms;
+}
+
+/* ----------------------------------------
+   REDUCED MOTION
+----------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
