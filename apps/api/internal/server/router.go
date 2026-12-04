@@ -31,12 +31,20 @@ func newRouter(
 	videoHandler := handlers.NewVideoHandler(pool, videoStorage)
 	analysisHandler := handlers.NewAnalysisHandler(pool)
 
+	// Trend Radar handler
+	trendHandler := handlers.NewTrendHandler(pool)
+
 	r.Route("/api/v1", func(r chi.Router) {
+		// Video analysis
 		r.Post("/videos", videoHandler.Upload)
 		r.Get("/videos", videoHandler.List)
 
 		r.Get("/analyses/{id}", analysisHandler.Get)
 		r.Get("/videos/{id}/analyses", analysisHandler.ListByVideo)
+
+		// Trend Radar - India
+		r.Get("/trends/youtube", trendHandler.YouTube)
+		r.Get("/trends/instagram", trendHandler.Instagram)
 	})
 
 	return corsMiddleware(r)
